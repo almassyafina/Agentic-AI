@@ -19,11 +19,19 @@ def test_borrow_guardrail_allows_clean_member():
     assert reason == ""
 
 
-def test_booking_guardrail_flags_over_two_hours():
+def test_booking_guardrail_allows_two_hours():
     need_hitl, reason = evaluate_booking_guardrail(
         {"nim": "2301001", "name": "Raka", "fine_amount": 0},
         start_hour=9,
-        end_hour=12,
+        end_hour=11,
+    )
+    assert need_hitl is False
+
+def test_booking_guardrail_flags_over_three_hours():
+    need_hitl, reason = evaluate_booking_guardrail(
+        {"nim": "2301001", "name": "Raka", "fine_amount": 0},
+        start_hour=9,
+        end_hour=13,
     )
     assert need_hitl is True
     assert "durasi" in reason.lower()
