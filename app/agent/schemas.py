@@ -39,3 +39,11 @@ class MemberStatusInput(BaseModel):
 
 class PolicySearchInput(BaseModel):
     query: str = Field(description="Pertanyaan kebijakan buku atau ruang rapat")
+
+
+class MyLoansInput(BaseModel):
+    nim: str = Field(description="NIM mahasiswa")
+
+
+class RoomDetailInput(BaseModel):
+    room_id: str = Field(description="ID ruangan, contoh RM-C")

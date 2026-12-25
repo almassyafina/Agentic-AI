@@ -13,6 +13,8 @@ from app.agent.schemas import (
     BorrowBookInput,
     CheckRoomInput,
     MemberStatusInput,
+    MyLoansInput,
+    RoomDetailInput,
     PolicySearchInput,
     RenewLoanInput,
     SearchBooksInput,
@@ -66,6 +68,18 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
         },
     },
     {
+    "type": "function",
+    "function": {
+        "name": "list_my_loans",
+        "description": (
+            "Tampilkan daftar buku yang sedang "
+            "dipinjam anggota beserta tanggal "
+            
+        ),
+        "parameters": MyLoansInput.model_json_schema(),
+    },
+    },
+    {
         "type": "function",
         "function": {
             "name": "check_room_availability",
@@ -79,6 +93,17 @@ TOOL_DEFINITIONS: list[dict[str, Any]] = [
             "name": "book_meeting_room",
             "description": "Proses booking ruang rapat dan terbitkan PDF surat bukti booking. Jika durasi > 2 jam atau anggota punya denda, otomatis dialihkan ke persetujuan Pustakawan (HITL).",
             "parameters": BookRoomInput.model_json_schema(),
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "get_room_detail",
+            "description": (
+                "Menampilkan detail ruangan berdasarkan ID, "
+                "termasuk nama, lantai, kapasitas, dan fasilitas."
+            ),
+            "parameters": RoomDetailInput.model_json_schema(),
         },
     },
 ]
@@ -196,6 +221,40 @@ def _dispatch_tool(
                     )
                     pdf_url = res.get("pdf_url")
                     result = res
+        
+        elif name == "list_my_loans":
+            args = MyLoansInput.model_validate(parsed_json)
+            loans = library_service.list_loans(nim=state["nim"])
+            result = {
+            "nim": state["nim"],
+            "loans": [
+                loan for loan in loans
+                if loan["status"] == "ACTIVE"
+            ]
+        }
+
+        elif name == "get_room_detail":
+            args = RoomDetailInput.model_validate(parsed_json)
+            rooms = library_service.list_rooms()
+            room = next(
+                (r for r in rooms if r["room_id"] == args.room_id),
+                None
+            )
+
+            if room:
+                result = {
+                    "room": {
+                        "room_id": room["room_id"],
+                        "name": room["name"],
+                        "floor": room["floor"],
+                        "capacity": room["capacity"],
+                        "facilities": room["facilities"],
+                    }
+                }
+            else:
+                result = {
+                    "error": f"Ruangan {args.room_id} tidak ditemukan."
+            }
 
         elif name == "renew_book_loan":
             args = RenewLoanInput.model_validate(parsed_json)
@@ -215,6 +274,8 @@ def _dispatch_tool(
                 name,
             )
 
+
+        
         elif name == "book_meeting_room":
             args = BookRoomInput.model_validate(parsed_json)
             member = library_service.get_member(args.nim)
